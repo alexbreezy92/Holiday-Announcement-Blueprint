@@ -1,5 +1,5 @@
 blueprint:
-  name: Holiday Countdown Announcements
+  name: Holiday Countdown Announcement
   description: Announcements for an all-day calendar event when an input boolean turns on. Create one automation per countdown. Run actions also speaks live and can disable a one-time automation on the event date.
   domain: automation
   input:
