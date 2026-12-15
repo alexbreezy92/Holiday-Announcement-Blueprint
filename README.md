@@ -14,6 +14,8 @@ Import [holiday_countdown.yaml](holiday_countdown.yaml) as a Home Assistant auto
 
 The calendar supplies the dates each time the automation runs. If one entry lists multiple holidays separated by a semicolon and a space, you can select either title individually. For example, **Christmas Eve** matches `Christmas Day (observed); Christmas Eve`.
 
+The blueprint uses Home Assistant’s `tts.speak` action for every compatible media player. It sends the message even when the speaker is idle. During playback, the speaker’s integration determines whether the message plays over the current audio or interrupts it.
+
 ## Trigger an announcement
 
 Each time the helper switches from **off** to **on**, the automation looks for the nearest matching all-day event from today through the end of the countdown window. It stays silent outside that window and skips past dates.
