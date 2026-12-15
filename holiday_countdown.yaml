@@ -1,6 +1,6 @@
 blueprint:
-  name: Holiday countdown on Sonos
-  description: Daily announcements for an all-day calendar event. Create one automation per countdown. Run actions also speaks live and can disable a one-time automation on the event date.
+  name: Holiday Countdown Announcements
+  description: Announcements for an all-day calendar event when an input boolean turns on. Create one automation per countdown. Run actions also speaks live and can disable a one-time automation on the event date.
   domain: automation
   input:
     source:
@@ -12,18 +12,31 @@ blueprint:
             - domain: calendar
     holiday:
       name: Holiday or custom event title
-      description: Match the calendar summary exactly, including capitalization.
+      description: Match the calendar title exactly, including capitalization. Holidays that share a calendar entry can be selected individually.
       default: Christmas Day
       selector:
         select:
           mode: dropdown
           custom_value: true
           options:
-            - Christmas Day
-            - Christmas Eve
-            - New Year's Eve
             - New Year's Day
             - Martin Luther King Jr. Day
+            - Susan B. Anthony Day
+            - Washington's Birthday
+            - Memorial Day
+            - Juneteenth National Independence Day
+            - Juneteenth National Independence Day (observed)
+            - Independence Day
+            - Independence Day (observed)
+            - Labor Day
+            - Veterans Day
+            - Thanksgiving Day
+            - Christmas Eve (observed)
+            - Christmas Eve
+            - Christmas Day
+            - Christmas Day (observed)
+            - New Year's Eve
+            - New Year's Day (observed)
     lead:
       name: Days before the event to start
       default: 25
@@ -33,11 +46,13 @@ blueprint:
           max: 364
           mode: box
           step: 1
-    announce_at:
-      name: Announcement time
-      default: "07:00:00"
+    announce_trigger:
+      name: Announcement trigger
+      description: Select an input boolean helper. The countdown runs each time the helper switches from off to on.
       selector:
-        time: {}
+        entity:
+          filter:
+            - domain: input_boolean
     voice:
       name: Text-to-speech engine
       selector:
@@ -52,8 +67,8 @@ blueprint:
             - domain: media_player
     countdown:
       name: Countdown message
-      description: Use {days}, {unit} and {holiday}. The unit changes between day and days.
-      default: "Only {days} {unit} until {holiday}!"
+      description: Use {numDays} for the number of days left, {unit} for "day" or "days", and {holiday} for the event title.
+      default: "Only {numDays} {unit} until {holiday}!"
       selector:
         text: {}
     greeting:
@@ -62,15 +77,19 @@ blueprint:
       selector:
         text: {}
     repeat_event:
-      name: Keep enabled for future occurrences
-      description: Turn off to disable this automation after the event-day speech action succeeds.
+      name: Repeat the countdown when this event returns
+      description: |-
+        - **On (default)** — Use for annual holidays. The automation stays enabled and announces again when triggered during the next countdown.
+        - **Off** — Use for a one-time event, such as a wedding or vacation. The automation disables itself after the event-day greeting action succeeds.
       default: true
       selector:
         boolean: {}
 mode: single
 triggers:
-  - trigger: time
-    at: !input announce_at
+  - trigger: state
+    entity_id: !input announce_trigger
+    from: "off"
+    to: "on"
 variables:
   cal: !input source
   title: !input holiday
@@ -89,8 +108,9 @@ actions:
   - variables:
       days: >-
         {% set ns = namespace(closest=-1) %}
-        {% for event in agenda[cal].events | selectattr('summary', 'eq', title) | sort(attribute='start') %}
-          {% if event.start | length == 10 %}
+        {% for event in agenda[cal].events | sort(attribute='start') %}
+          {% set summary = event.summary | default('') %}
+          {% if event.start | length == 10 and (summary == title or title in summary.split('; ')) %}
             {% set d = (as_datetime(event.start).date() - now().date()).days %}
             {% if 0 <= d <= (lead_days | int) and ns.closest == -1 %}
               {% set ns.closest = d %}
@@ -107,6 +127,7 @@ actions:
       media_player_entity_id: !input speaker
       message: >-
         {{ (today_text if days | int == 0 else before_text)
+           | replace('{numDays}', days | string)
            | replace('{days}', days | string)
            | replace('{unit}', 'day' if days | int == 1 else 'days')
            | replace('{holiday}', title) }}
