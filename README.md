@@ -1,6 +1,8 @@
-# Holiday Countdown Announcements
+# Holiday Countdown Announcement
 
 Have Home Assistant count down to a holiday or custom all-day calendar event on your speaker. On the event day, it plays a greeting. You control when it speaks with a toggle helper, so you can include the announcement in a morning routine or trigger it from a dashboard.
+
+![Holiday Countdown Announcement blueprint in Home Assistant](blueprint_demo.png)
 
 ## Set up a countdown
 
