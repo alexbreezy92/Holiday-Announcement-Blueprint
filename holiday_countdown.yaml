@@ -1,0 +1,121 @@
+blueprint:
+  name: Holiday countdown on Sonos
+  description: Daily announcements for an all-day calendar event. Create one automation per countdown. Run actions also speaks live and can disable a one-time automation on the event date.
+  domain: automation
+  input:
+    source:
+      name: Calendar
+      default: calendar.holidays
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+    holiday:
+      name: Holiday or custom event title
+      description: Match the calendar summary exactly, including capitalization.
+      default: Christmas Day
+      selector:
+        select:
+          mode: dropdown
+          custom_value: true
+          options:
+            - Christmas Day
+            - Christmas Eve
+            - New Year's Eve
+            - New Year's Day
+            - Martin Luther King Jr. Day
+    lead:
+      name: Days before the event to start
+      default: 25
+      selector:
+        number:
+          min: 0
+          max: 364
+          mode: box
+          step: 1
+    announce_at:
+      name: Announcement time
+      default: "07:00:00"
+      selector:
+        time: {}
+    voice:
+      name: Text-to-speech engine
+      selector:
+        entity:
+          filter:
+            - domain: tts
+    speaker:
+      name: Speaker
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+    countdown:
+      name: Countdown message
+      description: Use {days}, {unit} and {holiday}. The unit changes between day and days.
+      default: "Only {days} {unit} until {holiday}!"
+      selector:
+        text: {}
+    greeting:
+      name: Event day message
+      default: "Today is {holiday}!"
+      selector:
+        text: {}
+    repeat_event:
+      name: Keep enabled for future occurrences
+      description: Turn off to disable this automation after the event-day speech action succeeds.
+      default: true
+      selector:
+        boolean: {}
+mode: single
+triggers:
+  - trigger: time
+    at: !input announce_at
+variables:
+  cal: !input source
+  title: !input holiday
+  lead_days: !input lead
+  recurring: !input repeat_event
+  before_text: !input countdown
+  today_text: !input greeting
+actions:
+  - action: calendar.get_events
+    target:
+      entity_id: !input source
+    data:
+      start_date_time: "{{ today_at('00:00').isoformat() }}"
+      end_date_time: "{{ (today_at('00:00') + timedelta(days=(lead_days | int) + 1)).isoformat() }}"
+    response_variable: agenda
+  - variables:
+      days: >-
+        {% set ns = namespace(closest=-1) %}
+        {% for event in agenda[cal].events | selectattr('summary', 'eq', title) | sort(attribute='start') %}
+          {% if event.start | length == 10 %}
+            {% set d = (as_datetime(event.start).date() - now().date()).days %}
+            {% if 0 <= d <= (lead_days | int) and ns.closest == -1 %}
+              {% set ns.closest = d %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.closest }}
+  - condition: template
+    value_template: "{{ days | int(-1) >= 0 }}"
+  - action: tts.speak
+    target:
+      entity_id: !input voice
+    data:
+      media_player_entity_id: !input speaker
+      message: >-
+        {{ (today_text if days | int == 0 else before_text)
+           | replace('{days}', days | string)
+           | replace('{unit}', 'day' if days | int == 1 else 'days')
+           | replace('{holiday}', title) }}
+  - if:
+      - condition: template
+        value_template: "{{ days | int == 0 and not recurring }}"
+    then:
+      - action: automation.turn_off
+        target:
+          entity_id: "{{ this.entity_id }}"
+        data:
+          stop_actions: false
